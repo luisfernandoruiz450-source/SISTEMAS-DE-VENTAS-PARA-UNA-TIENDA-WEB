@@ -1,0 +1,173 @@
+-- ============================================================
+-- SISTEMA DE VENTAS - TIENDA WEB
+-- TP3 - Programacion III
+-- ============================================================
+
+CREATE DATABASE IF NOT EXISTS tienda_web;
+USE tienda_web;
+
+-- ============================================================
+-- 1. TABLAS
+-- ============================================================
+
+-- Tabla de Categorias
+CREATE TABLE Categorias (
+    id_categoria INT AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL,
+    descripcion TEXT
+);
+
+-- Tabla de Usuarios
+CREATE TABLE Usuarios (
+    id_usuario INT AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL,
+    apellido VARCHAR(100) NOT NULL,
+    email VARCHAR(150) UNIQUE NOT NULL,
+    password VARCHAR(255) NOT NULL,
+    direccion VARCHAR(255),
+    telefono VARCHAR(20),
+    rol ENUM('cliente', 'admin') DEFAULT 'cliente',
+    fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tabla de Productos
+CREATE TABLE Productos (
+    id_producto INT AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(150) NOT NULL,
+    descripcion TEXT,
+    precio DECIMAL(10, 2) NOT NULL,
+    stock INT NOT NULL DEFAULT 0,
+    imagen_url VARCHAR(255),
+    id_categoria INT,
+    fecha_agregado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (id_categoria) REFERENCES Categorias(id_categoria) ON DELETE SET NULL
+);
+
+-- Tabla de Ventas (cabecera)
+CREATE TABLE Ventas (
+    id_venta INT AUTO_INCREMENT PRIMARY KEY,
+    id_usuario INT NOT NULL,
+    fecha_venta TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    total DECIMAL(10, 2) NOT NULL,
+    estado ENUM('pendiente', 'pagado', 'enviado', 'entregado', 'cancelado') DEFAULT 'pendiente',
+    FOREIGN KEY (id_usuario) REFERENCES Usuarios(id_usuario) ON DELETE CASCADE
+);
+
+-- Tabla de Detalle de Ventas
+CREATE TABLE Detalle_Ventas (
+    id_detalle INT AUTO_INCREMENT PRIMARY KEY,
+    id_venta INT NOT NULL,
+    id_producto INT NOT NULL,
+    cantidad INT NOT NULL,
+    precio_unitario DECIMAL(10, 2) NOT NULL,
+    FOREIGN KEY (id_venta) REFERENCES Ventas(id_venta) ON DELETE CASCADE,
+    FOREIGN KEY (id_producto) REFERENCES Productos(id_producto) ON DELETE RESTRICT
+);
+
+-- ============================================================
+-- 2. PROCEDIMIENTO ALMACENADO
+-- Registra una venta completa verificando stock disponible.
+-- Si algun producto no tiene stock suficiente, lanza un error
+-- y no se registra nada (se usa con transaccion desde Node).
+-- ============================================================
+
+DELIMITER $$
+
+CREATE PROCEDURE registrar_venta(
+    IN p_id_usuario INT,
+    IN p_id_producto INT,
+    IN p_cantidad INT,
+    OUT p_id_venta INT,
+    OUT p_mensaje VARCHAR(255)
+)
+BEGIN
+    DECLARE v_stock INT;
+    DECLARE v_precio DECIMAL(10,2);
+    DECLARE v_total DECIMAL(10,2);
+
+    -- Verificar stock disponible
+    SELECT stock, precio INTO v_stock, v_precio
+    FROM Productos
+    WHERE id_producto = p_id_producto;
+
+    IF v_stock IS NULL THEN
+        SET p_id_venta = 0;
+        SET p_mensaje = 'Producto no encontrado';
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Producto no encontrado';
+    ELSEIF v_stock < p_cantidad THEN
+        SET p_id_venta = 0;
+        SET p_mensaje = 'Stock insuficiente';
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Stock insuficiente para completar la venta';
+    ELSE
+        SET v_total = v_precio * p_cantidad;
+
+        -- Crear la venta
+        INSERT INTO Ventas (id_usuario, total, estado)
+        VALUES (p_id_usuario, v_total, 'pendiente');
+
+        SET p_id_venta = LAST_INSERT_ID();
+
+        -- Insertar detalle
+        INSERT INTO Detalle_Ventas (id_venta, id_producto, cantidad, precio_unitario)
+        VALUES (p_id_venta, p_id_producto, p_cantidad, v_precio);
+
+        -- Descontar stock
+        UPDATE Productos SET stock = stock - p_cantidad
+        WHERE id_producto = p_id_producto;
+
+        SET p_mensaje = 'Venta registrada correctamente';
+    END IF;
+END$$
+
+DELIMITER ;
+
+-- ============================================================
+-- 3. TRIGGER
+-- Cuando una venta se marca como 'cancelado', el trigger
+-- devuelve automaticamente el stock de todos los productos
+-- de esa venta a la tabla Productos.
+-- ============================================================
+
+DELIMITER $$
+
+CREATE TRIGGER trg_restaurar_stock_al_cancelar
+AFTER UPDATE ON Ventas
+FOR EACH ROW
+BEGIN
+    IF NEW.estado = 'cancelado' AND OLD.estado != 'cancelado' THEN
+        -- Se usa subquery en lugar de JOIN para compatibilidad con phpMyAdmin
+        UPDATE Productos
+        SET stock = stock + (
+            SELECT cantidad FROM Detalle_Ventas
+            WHERE id_venta = NEW.id_venta
+              AND id_producto = Productos.id_producto
+        )
+        WHERE id_producto IN (
+            SELECT id_producto FROM Detalle_Ventas
+            WHERE id_venta = NEW.id_venta
+        );
+    END IF;
+END$$
+
+DELIMITER ;
+
+-- ============================================================
+-- 4. DATOS DE EJEMPLO
+-- ============================================================
+
+INSERT INTO Categorias (nombre, descripcion) VALUES
+('Electronica', 'Dispositivos electronicos y gadgets'),
+('Ropa', 'Indumentaria y accesorios de moda'),
+('Hogar', 'Articulos para el hogar y decoracion'),
+('Deportes', 'Equipamiento deportivo y fitness');
+
+INSERT INTO Productos (nombre, descripcion, precio, stock, imagen_url, id_categoria) VALUES
+('Auriculares Bluetooth', 'Auriculares inalambricos con cancelacion de ruido', 12999.99, 50, 'https://placehold.co/300x200/1a1a2e/ffffff?text=Auriculares', 1),
+('Smartwatch Pro', 'Reloj inteligente con GPS y monitor cardiaco', 29999.99, 30, 'https://placehold.co/300x200/1a1a2e/ffffff?text=Smartwatch', 1),
+('Remera Deportiva', 'Remera transpirable para entrenamiento', 3499.99, 100, 'https://placehold.co/300x200/1a1a2e/ffffff?text=Remera', 2),
+('Zapatillas Running', 'Zapatillas profesionales para correr', 18999.99, 25, 'https://placehold.co/300x200/1a1a2e/ffffff?text=Zapatillas', 4),
+('Lampara LED', 'Lampara de escritorio con luz regulable', 5499.99, 60, 'https://placehold.co/300x200/1a1a2e/ffffff?text=Lampara', 3),
+('Mochila Urbana', 'Mochila resistente con compartimento para laptop', 8999.99, 40, 'https://placehold.co/300x200/1a1a2e/ffffff?text=Mochila', 2);
+
+-- Nota: El registro via API siempre crea usuarios con rol='cliente'.
+-- Para crear un admin, registrate normalmente y luego desde phpMyAdmin te cambias de rol.

@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TiendaWeb — Sistema de Ventas</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<div id="toast-container"></div>
+
+<!-- ══════════════════════════════════════════════════ -->
+<!-- AUTH SCREEN                                        -->
+<!-- ══════════════════════════════════════════════════ -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">TiendaWeb</div>
+    <div class="auth-subtitle">Sistema de Ventas — TP3 Programación III</div>
+
+    <div class="auth-tabs">
+      <button class="tab-btn active" onclick="showTab('login')">Iniciar sesión</button>
+      <button class="tab-btn" onclick="showTab('register')">Registrarse</button>
+    </div>
+
+    <!-- LOGIN -->
+    <div id="tab-login">
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="login-email" placeholder="tu@email.com" />
+      </div>
+      <div class="form-group">
+        <label>Contraseña</label>
+        <input type="password" id="login-password" placeholder="••••••••" />
+      </div>
+      <button class="btn btn-primary btn-full" onclick="doLogin()">Ingresar</button>
+    </div>
+
+    <!-- REGISTER -->
+    <div id="tab-register" class="hidden">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Nombre</label>
+          <input type="text" id="reg-nombre" placeholder="Ana" />
+        </div>
+        <div class="form-group">
+          <label>Apellido</label>
+          <input type="text" id="reg-apellido" placeholder="López" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="reg-email" placeholder="tu@email.com" />
+      </div>
+      <div class="form-group">
+        <label>Contraseña</label>
+        <input type="password" id="reg-password" placeholder="••••••••" />
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Teléfono</label>
+          <input type="tel" id="reg-telefono" placeholder="Ej: 3812345678" />
+        </div>
+        <div class="form-group">
+          <label>Dirección</label>
+          <input type="text" id="reg-direccion" placeholder="Calle 123" />
+        </div>
+      </div>
+      <button class="btn btn-primary btn-full" onclick="doRegister()">Crear cuenta</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════ -->
+<!-- APP SCREEN                                         -->
+<!-- ══════════════════════════════════════════════════ -->
+<div id="app-screen" class="hidden">
+
+  <nav>
+    <div class="nav-logo">TiendaWeb</div>
+    <div class="nav-links">
+      <button class="nav-btn active" onclick="showPage('productos')">🛍 Productos</button>
+      <button class="nav-btn" onclick="showPage('ventas')">📦 Mis Compras</button>
+      <button class="nav-btn" id="nav-admin-btn" onclick="showPage('admin')" style="display:none">⚙️ Admin</button>
+    </div>
+    <div class="nav-user">
+      <span id="nav-username"></span>
+      <span id="nav-role-badge"></span>
+      <!-- Carrito (solo clientes) -->
+      <button class="btn-carrito" id="btn-carrito" onclick="abrirModal('modal-carrito')" style="display:none">
+        🛒 <span id="carrito-count">0</span>
+      </button>
+      <button class="btn btn-ghost btn-sm" onclick="doLogout()">Salir</button>
+    </div>
+  </nav>
+
+  <main>
+
+    <!-- ── PÁGINA: PRODUCTOS ─────────────────────────── -->
+    <div id="page-productos" class="page active">
+      <div class="page-header">
+        <div class="page-title">Catálogo <span>de productos</span></div>
+      </div>
+      <div id="productos-grid" class="product-grid">
+        <div class="empty-state"><div class="icon">📦</div><p>Cargando productos...</p></div>
+      </div>
+    </div>
+
+    <!-- ── PÁGINA: MIS COMPRAS ───────────────────────── -->
+    <div id="page-ventas" class="page">
+      <div class="page-header">
+        <div class="page-title">Mis <span>compras</span></div>
+        <button class="btn btn-ghost btn-sm" onclick="cargarVentas()">↻ Actualizar</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Fecha</th><th>Total</th><th>Estado</th><th>Acciones</th></tr>
+          </thead>
+          <tbody id="ventas-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── PÁGINA: ADMIN ─────────────────────────────── -->
+    <div id="page-admin" class="page">
+      <div class="page-header">
+        <div class="page-title">Panel <span>admin</span></div>
+        <button class="btn btn-primary btn-sm" onclick="abrirModalProducto()">+ Nuevo producto</button>
+      </div>
+
+      <div class="stats-row" id="admin-stats"></div>
+
+      <div class="section-title">Todos los productos</div>
+      <div class="table-wrap" style="margin-bottom:2.5rem">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Nombre</th><th>Precio</th><th>Stock</th><th>Categoría</th><th>Acciones</th></tr>
+          </thead>
+          <tbody id="admin-productos-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="section-title">Todos los tickets de compra</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Cliente</th><th>Fecha</th><th>Total</th><th>Estado</th><th>Acciones</th></tr>
+          </thead>
+          <tbody id="admin-ventas-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ══════════════════════════════════════════════════ -->
+<!-- MODAL: Carrito de compras                          -->
+<!-- ══════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="modal-carrito">
+  <div class="modal modal-wide">
+    <button class="modal-close" onclick="cerrarModal('modal-carrito')">✕</button>
+    <div class="modal-title">🛒 Carrito de compras</div>
+    <div id="carrito-items">
+      <div class="empty-state"><div class="icon">🛒</div><p>Tu carrito está vacío</p></div>
+    </div>
+    <div id="carrito-total-row" class="carrito-total-row hidden">
+      <span>Total</span>
+      <span id="carrito-total" style="font-family:var(--font-head);font-size:1.4rem;font-weight:800;color:var(--accent)">$0</span>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="cerrarModal('modal-carrito')">Seguir comprando</button>
+      <button class="btn btn-primary" id="btn-finalizar" onclick="finalizarCompra()" style="display:none">Finalizar compra</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════ -->
+<!-- MODAL: Producto (crear/editar)                     -->
+<!-- ══════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="modal-producto">
+  <div class="modal">
+    <button class="modal-close" onclick="cerrarModal('modal-producto')">✕</button>
+    <div class="modal-title" id="modal-producto-title">Nuevo producto</div>
+    <input type="hidden" id="producto-id" />
+    <div class="form-row">
+      <div class="form-group">
+        <label>Nombre</label>
+        <input type="text" id="prod-nombre" placeholder="Nombre del producto" />
+      </div>
+      <div class="form-group">
+        <label>Precio ($)</label>
+        <input type="number" id="prod-precio" placeholder="0.00" step="0.01" min="0" />
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Descripción</label>
+      <textarea id="prod-descripcion" placeholder="Descripción opcional"></textarea>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Stock</label>
+        <input type="number" id="prod-stock" placeholder="0" min="0" />
+      </div>
+      <div class="form-group">
+        <label>Categoría</label>
+        <select id="prod-categoria"></select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>URL de imagen</label>
+      <input type="text" id="prod-imagen" placeholder="https://..." />
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="cerrarModal('modal-producto')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarProducto()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════ -->
+<!-- MODAL: Detalle de venta                            -->
+<!-- ══════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="modal-venta">
+  <div class="modal">
+    <button class="modal-close" onclick="cerrarModal('modal-venta')">✕</button>
+    <div class="modal-title">Detalle de compra</div>
+    <div id="detalle-venta-content"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="cerrarModal('modal-venta')">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
